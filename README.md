@@ -35,6 +35,21 @@ frontend/  React + Vite 테스트 화면
 | 카테고리 통계      | /statistics/categories               | GET    |
 | 알림 목록          | /notifications                       | GET    |
 
+## 필요한 테이블
+
+|테이블|내용| |users|회원 정보| |categories|식비, 카페, 교통 등| |budget_settings|사용자 기본 예산 설정| |daily_budgets|일자별 적용 예산과 이월 금액| |financial_accounts|연결된 카드 및 은행 계좌|
+|transactions|수동·자동 수집 거래 원본 및 정규화 데이터| |sync_histories|동기화 실행 결과| |notifications|예산 초과 및 알림 기록|
+
+## 개발 체크리스트
+
+1. 프로젝트 및 기본 화면
+2. 회원가입,로그인
+3. 예산 설정 및 대시보드
+4. 수동 지출 관리
+5. Mock 금융계좌 연결
+6. 통계 및 알림
+7. 실제 금융 API 연동
+
 ## 실행
 
 터미널을 두 개 열어 각각 실행합니다.
