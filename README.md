@@ -37,8 +37,16 @@ frontend/  React + Vite 테스트 화면
 
 ## 필요한 테이블
 
-|테이블|내용| |users|회원 정보| |categories|식비, 카페, 교통 등| |budget_settings|사용자 기본 예산 설정| |daily_budgets|일자별 적용 예산과 이월 금액| |financial_accounts|연결된 카드 및 은행 계좌|
-|transactions|수동·자동 수집 거래 원본 및 정규화 데이터| |sync_histories|동기화 실행 결과| |notifications|예산 초과 및 알림 기록|
+| 테이블             | 내용                                      |
+| ------------------ | ----------------------------------------- |
+| users              | 회원 정보                                 |
+| categories         | 식비, 카페, 교통 등                       |
+| budget_settings    | 사용자 기본 예산 설정                     |
+| daily_budgets      | 일자별 적용 예산과 이월 금액              |
+| financial_accounts | 연결된 카드 및 은행 계좌                  |
+| transactions       | 수동·자동 수집 거래 원본 및 정규화 데이터 |
+| sync_histories     | 동기화 실행 결과                          |
+| notifications      | 예산 초과 및 알림 기록                    |
 
 ## 개발 체크리스트
 
