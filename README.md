@@ -5,9 +5,17 @@
 ## 폴더 구조
 
 ```text
-backend/   Express, MySQL, JWT 인증 API
-frontend/  React + Vite 테스트 화면
+backend/
+  config/       환경변수 파일
+  src/controllers/ 요청 처리 및 응답
+  src/models/      테이블별 데이터 접근 로직
+  src/routes/      API 라우트
+frontend/         React + Vite 테스트 화면
 ```
+
+알림 목록(`/notifications`)은 기획 보류 기능이라 구현하지 않았습니다.
+
+현재 백엔드에는 SQL 연결 코드가 없습니다. 나중에 작성한 DB 연결 객체를 `app.locals.db`에 주입하면 모델과 컨트롤러가 동작하도록 구성했습니다.
 
 ## API 목록
 
@@ -65,9 +73,7 @@ frontend/  React + Vite 테스트 화면
 ```bash
 cd backend
 npm install
-cp .env.example .env
-# .env에 MySQL 정보 입력
-mysql -u root -p < sql/schema.sql
+# config/.env에 필요한 환경변수 입력
 npm run dev
 ```
 

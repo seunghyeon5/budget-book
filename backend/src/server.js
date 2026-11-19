@@ -1,105 +1,57 @@
-require('dotenv').config();
+require('../config/env');
 
 const express = require('express');
-const bcrypt = require('bcryptjs');
 const cors = require('cors');
-const pool = require('./db');
-const { createAccessToken, requireAuth } = require('./auth');
+const authRoutes = require('./routes/auth_routes');
+const usersRoutes = require('./routes/users_routes');
+const dashboardRoutes = require('./routes/dashboard_routes');
+const budgetRoutes = require('./routes/budget_routes');
+const expensesRoutes = require('./routes/expenses_routes');
+const categoriesRoutes = require('./routes/categories_routes');
+const financialAccountsRoutes = require('./routes/financial_accounts_routes');
+const statisticsRoutes = require('./routes/statistics_routes');
 
+// Express 앱과 서버 포트를 준비함
 const app = express();
 const port = Number(process.env.PORT || 4000);
 
+// JSON 요청 본문을 req.body에서 읽을 수 있게 해줌
 app.use(express.json());
+// React 개발 서버에서 API를 호출할 수 있게 허용함
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
 
-// 서버와 MySQL 연결 상태를 확인하는 테스트용 API입니다.
-app.get('/health', async (req, res) => {
-  try {
-    await pool.query('SELECT 1');
-    res.json({ status: 'ok', database: 'connected' });
-  } catch (error) {
-    console.error(error);
-    res.status(503).json({ status: 'error', database: 'disconnected' });
-  }
+// DB 연결은 나중에 작성한 뒤 app.locals.db에 주입하면 됨
+// 예: app.locals.db = mysqlPool
+app.locals.db = null;
+
+// 서버가 살아있는지 확인하는 테스트용 API
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    database: req.app.locals.db ? 'connected' : 'not_configured'
+  });
 });
 
-app.post('/api/auth/register', async (req, res, next) => {
-  try {
-    const { email, password, name } = req.body;
-    const normalizedEmail = String(email || '').trim().toLowerCase();
-    const normalizedName = String(name || '').trim();
+// 아래 app.use들은 URL 앞부분을 각각의 라우터 파일과 연결함
+app.use('/api/auth', authRoutes);
+app.use('/api/users', usersRoutes);
+app.use('/api', dashboardRoutes);
+app.use('/api', budgetRoutes);
+app.use('/api', expensesRoutes);
+app.use('/api', categoriesRoutes);
+app.use('/api', financialAccountsRoutes);
+app.use('/api', statisticsRoutes);
 
-    if (!normalizedEmail || !normalizedEmail.includes('@')) {
-      return res.status(400).json({ message: '올바른 이메일을 입력해주세요.' });
-    }
-    if (typeof password !== 'string' || password.length < 8) {
-      return res.status(400).json({ message: '비밀번호는 8자 이상이어야 합니다.' });
-    }
-    if (!normalizedName || normalizedName.length > 100) {
-      return res.status(400).json({ message: '이름을 입력해주세요.' });
-    }
-
-    const [existing] = await pool.query('SELECT id FROM users WHERE email = ?', [normalizedEmail]);
-    if (existing.length > 0) {
-      return res.status(409).json({ message: '이미 가입된 이메일입니다.' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 12);
-    const [result] = await pool.query(
-      'INSERT INTO users (email, password_hash, name) VALUES (?, ?, ?)',
-      [normalizedEmail, passwordHash, normalizedName]
-    );
-
-    const user = { id: result.insertId, email: normalizedEmail, name: normalizedName };
-    return res.status(201).json({ user, accessToken: createAccessToken(user) });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.post('/api/auth/login', async (req, res, next) => {
-  try {
-    const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
-    const password = req.body.password;
-    const [rows] = await pool.query(
-      'SELECT id, email, name, password_hash FROM users WHERE email = ?',
-      [normalizedEmail]
-    );
-
-    const user = rows[0];
-    if (!user || typeof password !== 'string' || !(await bcrypt.compare(password, user.password_hash))) {
-      return res.status(401).json({ message: '이메일 또는 비밀번호가 올바르지 않습니다.' });
-    }
-
-    const safeUser = { id: user.id, email: user.email, name: user.name };
-    return res.json({ user: safeUser, accessToken: createAccessToken(safeUser) });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.get('/api/auth/me', requireAuth, async (req, res, next) => {
-  try {
-    const [rows] = await pool.query(
-      'SELECT id, email, name, created_at AS createdAt FROM users WHERE id = ?',
-      [req.user.sub]
-    );
-    if (!rows[0]) return res.status(404).json({ message: '사용자를 찾을 수 없습니다.' });
-    res.json({ user: rows[0] });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.post('/api/auth/logout', requireAuth, (req, res) => {
-  res.json({ message: '로그아웃되었습니다. 클라이언트에서 토큰을 삭제해주세요.' });
-});
-
+// 앞에서 처리하지 못한 에러를 마지막에 받아서 공통 응답으로 만듦
 app.use((error, req, res, next) => {
   console.error(error);
   res.status(500).json({ message: '서버 오류가 발생했습니다.' });
 });
 
-app.listen(port, () => {
-  console.log(`Budget Book API listening on http://localhost:${port}`);
-});
+// 이 파일을 직접 실행했을 때만 서버를 켬
+// 테스트 코드에서 require할 때는 서버가 자동으로 켜지지 않음
+if (require.main === module) {
+  app.listen(port, () => console.log(`Budget Book API listening on http://localhost:${port}`));
+}
+
+module.exports = app;
