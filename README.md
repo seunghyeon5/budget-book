@@ -10,10 +10,27 @@ backend/
   src/controllers/ 요청 처리 및 응답
   src/models/      테이블별 데이터 접근 로직
   src/routes/      API 라우트
-frontend/         React + Vite 테스트 화면
+frontend/
+  src/components/ 인증, 공통 UI, 레이아웃 컴포넌트
+  src/pages/      기능별 화면
+  src/api.js      API 요청 모음
+```
+
+프론트 화면은 기능별로 나눠서 관리하고 있습니다
+
+```text
+frontend/src/
+  components/
+    auth/       로그인과 회원가입
+    common/     로딩, 빈 상태, 통계 카드, 지출 목록
+    layout/     사이드 메뉴
+  pages/        대시보드, 지출, 예산, 계좌, 통계
+  api.js        백엔드 API 호출
 ```
 
 알림 목록(`/notifications`)은 기획 보류 기능이라 구현하지 않았습니다.
+
+프론트 화면에는 대시보드, 지출 관리, 예산 설정, 금융계좌, 통계 메뉴가 있고 각 메뉴에서 연결된 API를 직접 테스트할 수 있습니다.
 
 현재 백엔드에는 SQL 연결 코드가 없습니다. 나중에 작성한 DB 연결 객체를 `app.locals.db`에 주입하면 모델과 컨트롤러가 동작하도록 구성했습니다.
 
