@@ -1,9 +1,9 @@
 -- 가계부 전용 데이터베이스가 없으면 생성함
-CREATE DATABASE IF NOT EXISTS budget_book
+CREATE DATABASE IF NOT EXISTS db_budgetBook
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE budget_book;
+USE db_budgetBook;
 
 -- 회원 기본 정보와 로그인용 비밀번호 해시를 저장함
 CREATE TABLE IF NOT EXISTS users (
