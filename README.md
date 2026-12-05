@@ -24,64 +24,71 @@ frontend/src/
     auth/       로그인과 회원가입
     common/     로딩, 빈 상태, 통계 카드, 지출 목록
     layout/     사이드 메뉴
-  pages/        대시보드, 지출, 예산, 계좌, 통계
+  pages/        대시보드, 지출, 예산, 카드 연결, 통계
   api.js        백엔드 API 호출
 ```
 
 알림 목록(`/notifications`)은 기획 보류 기능이라 구현하지 않았습니다.
 
-프론트 화면에는 대시보드, 지출 관리, 예산 설정, 금융계좌, 통계 메뉴가 있고 각 메뉴에서 연결된 API를 직접 테스트할 수 있습니다.
+## 주요 기능
 
-현재 백엔드에는 SQL 연결 코드가 없습니다. 나중에 작성한 DB 연결 객체를 `app.locals.db`에 주입하면 모델과 컨트롤러가 동작하도록 구성했습니다.
+- **하루 예산 자동 계산:** 월 예산만 정하면 `(월 예산 - 어제까지 쓴 돈) ÷ 남은 일수`로 오늘 쓸 수 있는 돈을 계산합니다.
+- **카드 승인내역 동기화:** CODEF로 카드사를 연결하고 승인내역을 지출로 가져옵니다. 같은 거래를 여러 번 가져와도 한 번만 저장되고, 업종과 가맹점 이름으로 카테고리를 자동 분류합니다. 설계는 [docs/codef-integration.md](docs/codef-integration.md)에 있습니다.
+- **테스트 카드:** CODEF 키가 없어도 가짜 승인내역으로 동기화 흐름을 확인할 수 있습니다.
 
 ## API 목록
 
-| 기능               | API                                  | Method |
-| ------------------ | ------------------------------------ | ------ |
-| 회원가입           | /auth/signup                         | POST   |
-| 로그인             | /auth/login                          | POST   |
-| 내 정보            | /users/me                            | GET    |
-| 대시보드           | /dashboard/today                     | GET    |
-| 예산 설정 조회     | /budget-settings                     | GET    |
-| 예산 설정 변경     | /budget-settings                     | PUT    |
-| 일별 예산          | /budgets/daily                       | GET    |
-| 지출 목록          | /expenses                            | GET    |
-| 지출 상세          | /expenses/:id                        | GET    |
-| 지출 등록          | /expenses                            | POST   |
-| 지출 수정          | /expenses/:id                        | PATCH  |
-| 지출 삭제          | /expenses/:id                        | DELETE |
-| 카테고리 조회      | /categories                          | GET    |
-| 금융계좌 목록      | /financial-accounts                  | GET    |
-| Mock 계좌 연결     | /financial-accounts/mock             | POST   |
-| 금융계좌 연결 해제 | /financial-accounts/:id              | DELETE |
-| 거래 동기화        | /financial-accounts/:id/sync         | POST   |
-| 동기화 기록        | /financial-accounts/:id/sync-history | GET    |
-| 월간 통계          | /statistics/monthly                  | GET    |
-| 카테고리 통계      | /statistics/categories               | GET    |
-| 알림 목록          | /notifications                       | GET    |
+모든 API는 `/api` 아래에 있고, 회원가입과 로그인을 뺀 나머지는 `Authorization: Bearer <JWT>` 헤더가 필요합니다.
 
-## 필요한 테이블
+| 기능 | API | Method |
+| --- | --- | --- |
+| 회원가입 | /api/auth/signup | POST |
+| 로그인 | /api/auth/login | POST |
+| 로그아웃 | /api/auth/logout | POST |
+| 내 정보 | /api/users/me | GET |
+| 대시보드 | /api/today | GET |
+| 예산 설정 조회 | /api/budget-settings | GET |
+| 예산 설정 변경 (월 예산) | /api/budget-settings | PUT |
+| 일별 예산 | /api/budgets/daily | GET |
+| 지출 목록 | /api/expenses | GET |
+| 지출 상세 | /api/expenses/:id | GET |
+| 지출 등록 | /api/expenses | POST |
+| 지출 수정 | /api/expenses/:id | PATCH |
+| 지출 삭제 | /api/expenses/:id | DELETE |
+| 카테고리 조회 | /api/categories | GET |
+| 연결된 카드 목록 | /api/financial-accounts | GET |
+| 연결 가능한 카드사 | /api/financial-accounts/providers | GET |
+| CODEF 카드사 연결 | /api/financial-accounts/codef | POST |
+| 테스트 카드 연결 | /api/financial-accounts/mock | POST |
+| 연결 해제 | /api/financial-accounts/:id | DELETE |
+| 승인내역 동기화 | /api/financial-accounts/:id/sync | POST |
+| 동기화 기록 | /api/financial-accounts/:id/sync-history | GET |
+| 월간 통계 | /api/statistics/monthly | GET |
+| 카테고리 통계 | /api/statistics/categories | GET |
+| 서버·DB 상태 | /health | GET |
 
-| 테이블             | 내용                                      |
-| ------------------ | ----------------------------------------- |
-| users              | 회원 정보                                 |
-| categories         | 식비, 카페, 교통 등                       |
-| budget_settings    | 사용자 기본 예산 설정                     |
-| daily_budgets      | 일자별 적용 예산과 이월 금액              |
-| financial_accounts | 연결된 카드 및 은행 계좌                  |
-| transactions       | 수동·자동 수집 거래 원본 및 정규화 데이터 |
-| sync_histories     | 동기화 실행 결과                          |
-| notifications      | 예산 초과 및 알림 기록                    |
+## 테이블
+
+| 테이블 | 내용 |
+| --- | --- |
+| users | 회원 정보, CODEF connectedId |
+| categories | 식비, 카페, 교통 등 (기본 8개는 schema.sql에서 생성) |
+| budget_settings | 사용자 월 예산 |
+| daily_budgets | 일자별 적용 예산과 이월 금액 (아직 사용하지 않음) |
+| financial_accounts | 연결된 카드사 |
+| transactions | 수동 입력과 카드 동기화 거래 |
+| sync_histories | 동기화 실행 결과 |
+| notifications | 예산 초과 알림 (기획 보류) |
 
 ## 개발 체크리스트
 
-1. 프로젝트 및 기본 화면
-2. 회원가입,로그인
-3. 예산 설정 및 대시보드
-4. 수동 지출 관리
-5. Mock 금융계좌 연결
-6. 통계 및 알림
-7. 실제 금융 API 연동
+1. 프로젝트 및 기본 화면 ✅
+2. 회원가입, 로그인 ✅
+3. 예산 설정 및 대시보드 ✅
+4. 수동 지출 관리 ✅
+5. Mock 금융계좌 연결 ✅
+6. 통계 및 알림 (통계 ✅, 알림 보류)
+7. 실제 금융 API 연동 (CODEF 샌드박스 ✅, 데모 키 발급 후 실데이터 확인 예정)
 
 ## 실행
 
@@ -90,9 +97,21 @@ frontend/src/
 ```bash
 cd backend
 npm install
-# config/.env에 필요한 환경변수 입력
+cp config/.env.example config/.env   # DB 정보와 JWT_SECRET 입력
 npm run dev
 ```
+
+DB는 처음 한 번 준비해야 합니다.
+
+```bash
+# 새로 설치할 때
+mysql -u root -p < backend/sql/schema.sql
+
+# 예전 schema.sql로 이미 DB를 만들었다면 (한 번만 실행)
+mysql -u root -p < backend/sql/migrations/001_codef_integration.sql
+```
+
+CODEF는 기본값이 샌드박스라서 키 없이 연결 흐름을 확인할 수 있습니다. 실제 데이터를 쓰려면 codef.io에서 데모를 신청한 뒤 `config/.env`의 `CODEF_*` 값을 채우면 됩니다.
 
 ```bash
 cd frontend
