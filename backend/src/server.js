@@ -25,12 +25,19 @@ app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:5173" }));
 // 예: app.locals.db = mysqlPool
 app.locals.db = mysqlPool;
 
-// 서버가 살아있는지 확인하는 테스트용 API
-app.get("/health", (req, res) => {
-    res.json({
-        status: "ok",
-        database: req.app.locals.db ? "connected" : "not_configured"
-    });
+// 서버와 DB가 살아있는지 확인하는 API
+// 연결 풀 객체는 DB가 꺼져 있어도 만들어지므로 실제로 쿼리를 보내서 확인함
+app.get("/health", async (req, res) => {
+    let database = "not_configured";
+    if (req.app.locals.db) {
+        try {
+            await req.app.locals.db.query("SELECT 1");
+            database = "connected";
+        } catch {
+            database = "error";
+        }
+    }
+    res.json({ status: "ok", database });
 });
 
 // 아래 app.use들은 URL 앞부분을 각각의 라우터 파일과 연결함
@@ -46,7 +53,7 @@ app.use("/api", statisticsRoutes);
 // 앞에서 처리하지 못한 에러를 마지막에 받아서 공통 응답으로 만듦
 app.use((error, req, res, next) => {
     console.error(error);
-    res.status(500).json({ message: "서버 오류가 발생했습니다." });
+    res.status(500).json({ message: "서버에서 오류가 발생했어요." });
 });
 
 // 이 파일을 직접 실행했을 때만 서버를 켬

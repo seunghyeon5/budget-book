@@ -11,7 +11,7 @@ function getUserId(req) {
 // 모든 컨트롤러에서 DB 미설정 에러를 같은 응답으로 바꿔줌
 function handleError(error, res, next) {
   if (error.code === 'DATABASE_NOT_CONFIGURED') {
-    return res.status(503).json({ message: 'DB 연결 코드가 아직 설정되지 않았습니다.' });
+    return res.status(503).json({ message: 'DB 연결이 설정되지 않았어요.' });
   }
   return next(error);
 }

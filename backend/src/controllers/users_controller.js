@@ -5,7 +5,7 @@ const { getDatabase, getUserId, handleError } = require('./_helpers');
 async function me(req, res, next) {
   try {
     const user = await users.findById(getDatabase(req), getUserId(req));
-    if (!user) return res.status(404).json({ message: '사용자를 찾을 수 없습니다.' });
+    if (!user) return res.status(404).json({ message: '사용자를 찾을 수 없어요.' });
     return res.json({ user });
   } catch (error) { return handleError(error, res, next); }
 }

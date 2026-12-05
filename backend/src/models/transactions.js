@@ -6,7 +6,9 @@ function buildFilters(userId, filters = {}) {
   const conditions = ['t.user_id = ?'];
   const params = [userId];
   if (filters.from) { conditions.push('t.transaction_date >= ?'); params.push(filters.from); }
-  if (filters.to) { conditions.push('t.transaction_date <= ?'); params.push(filters.to); }
+  // transaction_date는 시간까지 있어서 '<= 날짜'로 비교하면 그날 0시 이후 거래가 빠짐
+  // 그래서 다음 날 0시보다 작은지로 비교함
+  if (filters.to) { conditions.push('t.transaction_date < DATE_ADD(?, INTERVAL 1 DAY)'); params.push(filters.to); }
   if (filters.categoryId) { conditions.push('t.category_id = ?'); params.push(filters.categoryId); }
   return { where: conditions.join(' AND '), params };
 }
@@ -22,7 +24,9 @@ async function findAll(db, userId, filters = {}) {
   const [rows] = await connection.query(
     `SELECT t.id, t.user_id AS userId, t.category_id AS categoryId,
             c.name AS categoryName, t.amount, t.type, t.description,
-            t.transaction_date AS date, t.source, t.created_at AS createdAt
+            t.transaction_date AS date, t.source, t.merchant_name AS merchantName,
+            t.installment_months AS installmentMonths, t.is_canceled AS isCanceled,
+            t.account_id AS accountId, t.created_at AS createdAt
        FROM transactions t
        LEFT JOIN categories c ON c.id = t.category_id
       WHERE ${where}
@@ -66,7 +70,10 @@ async function update(db, userId, transactionId, values) {
   const params = [];
   const allowed = { categoryId: 'category_id', amount: 'amount', type: 'type', description: 'description', date: 'transaction_date' };
   Object.entries(allowed).forEach(([key, column]) => {
-    if (values[key] !== undefined) { fields.push(`${column} = ?`); params.push(values[key]); }
+    if (values[key] === undefined) return;
+    fields.push(`${column} = ?`);
+    // 화면에서 '미분류'를 고르면 빈 문자열이 오므로 NULL로 바꿔서 저장함
+    params.push(key === 'categoryId' && values[key] === '' ? null : values[key]);
   });
   if (!fields.length) return findById(connection, userId, transactionId);
   params.push(transactionId, userId);
@@ -81,15 +88,34 @@ async function remove(db, userId, transactionId) {
   return result.affectedRows > 0;
 }
 
+// 기간 [from, to] 동안의 지출 합계 (취소된 승인 건은 제외)
+async function sumExpenses(db, userId, from, to) {
+  const connection = requireDatabase(db);
+  const [rows] = await connection.query(
+    `SELECT COALESCE(SUM(amount), 0) AS total
+       FROM transactions
+      WHERE user_id = ? AND type = 'expense' AND is_canceled = FALSE
+        AND transaction_date >= ? AND transaction_date < DATE_ADD(?, INTERVAL 1 DAY)`,
+    [userId, from, to]
+  );
+  return Number(rows[0].total);
+}
+
+// 'YYYY-MM' 한 달 범위 조건
+// DATE_FORMAT(컬럼)으로 비교하면 인덱스를 못 쓰므로 범위 비교를 사용함
+// column에 테이블 별칭이 붙은 컬럼 이름을 넘길 수 있음 (예: t.transaction_date)
+const monthRange = (column = 'transaction_date') => `${column} >= CONCAT(?, '-01')
+        AND ${column} < DATE_ADD(CONCAT(?, '-01'), INTERVAL 1 MONTH)`;
+
 // 특정 월의 수입과 지출 합계를 계산함
 async function monthlySummary(db, userId, month) {
   const connection = requireDatabase(db);
   const [rows] = await connection.query(
     `SELECT type, COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count
        FROM transactions
-      WHERE user_id = ? AND DATE_FORMAT(transaction_date, '%Y-%m') = ?
+      WHERE user_id = ? AND is_canceled = FALSE AND ${monthRange()}
       GROUP BY type`,
-    [userId, month]
+    [userId, month, month]
   );
   return rows;
 }
@@ -101,12 +127,42 @@ async function categorySummary(db, userId, month) {
     `SELECT t.category_id AS categoryId, COALESCE(c.name, '미분류') AS categoryName,
             COALESCE(SUM(t.amount), 0) AS total, COUNT(*) AS count
        FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
-      WHERE t.user_id = ? AND t.type = 'expense'
-        AND DATE_FORMAT(t.transaction_date, '%Y-%m') = ?
+      WHERE t.user_id = ? AND t.type = 'expense' AND t.is_canceled = FALSE
+        AND ${monthRange('t.transaction_date')}
       GROUP BY t.category_id, c.name ORDER BY total DESC`,
-    [userId, month]
+    [userId, month, month]
   );
   return rows;
 }
 
-module.exports = { findAll, findById, create, update, remove, monthlySummary, categorySummary };
+// 계좌에서 가져온 거래 건수
+async function countByAccount(connection, accountId) {
+  const [rows] = await connection.query('SELECT COUNT(*) AS count FROM transactions WHERE account_id = ?', [accountId]);
+  return Number(rows[0].count);
+}
+
+// 동기화로 가져온 거래를 저장하고 새로 추가된 건수를 반환함
+// 같은 (account_id, external_id)가 이미 있으면 금액과 취소 여부만 갱신함
+// 카테고리와 설명은 사용자가 고쳤을 수 있으므로 덮어쓰지 않음
+async function upsertSynced(db, userId, accountId, rows) {
+  const connection = requireDatabase(db);
+  // mysql2는 변경 없는 중복 행도 affectedRows를 1로 돌려줘서
+  // 새로 추가된 건수는 저장 전후의 행 수 차이로 계산함
+  const before = await countByAccount(connection, accountId);
+  for (const row of rows) {
+    await connection.query(
+      `INSERT INTO transactions
+        (user_id, account_id, external_id, category_id, amount, type, description,
+         merchant_name, installment_months, is_canceled, transaction_date, source, raw_data)
+       VALUES (?, ?, ?, ?, ?, 'expense', ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE amount = VALUES(amount),
+                               is_canceled = VALUES(is_canceled),
+                               raw_data = VALUES(raw_data)`,
+      [userId, accountId, row.externalId, row.categoryId, row.amount, row.merchantName,
+        row.merchantName, row.installmentMonths, row.isCanceled, row.transactionDate, row.source, JSON.stringify(row.rawData)]
+    );
+  }
+  return (await countByAccount(connection, accountId)) - before;
+}
+
+module.exports = { findAll, findById, create, update, remove, sumExpenses, monthlySummary, categorySummary, upsertSynced };

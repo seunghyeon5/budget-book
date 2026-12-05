@@ -11,7 +11,7 @@ async function list(req, res, next) {
 async function detail(req, res, next) {
   try {
     const expense = await transactions.findById(getDatabase(req), getUserId(req), req.params.id);
-    if (!expense) return res.status(404).json({ message: '지출 내역을 찾을 수 없습니다.' });
+    if (!expense) return res.status(404).json({ message: '지출 내역을 찾을 수 없어요.' });
     return res.json({ expense });
   } catch (error) { return handleError(error, res, next); }
 }
@@ -20,7 +20,7 @@ async function detail(req, res, next) {
 async function create(req, res, next) {
   try {
     const { amount, date } = req.body;
-    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 || !date) return res.status(400).json({ message: 'amount와 date는 필수입니다.' });
+    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 || !date) return res.status(400).json({ message: '금액과 날짜를 입력해주세요.' });
     return res.status(201).json({ expense: await transactions.create(getDatabase(req), getUserId(req), req.body) });
   } catch (error) { return handleError(error, res, next); }
 }
@@ -28,8 +28,10 @@ async function create(req, res, next) {
 // PATCH 요청으로 전달된 값만 지출을 수정함
 async function update(req, res, next) {
   try {
+    const { amount } = req.body;
+    if (amount !== undefined && (!Number.isFinite(Number(amount)) || Number(amount) <= 0)) return res.status(400).json({ message: '금액은 0보다 커야 해요.' });
     const expense = await transactions.update(getDatabase(req), getUserId(req), req.params.id, req.body);
-    if (!expense) return res.status(404).json({ message: '지출 내역을 찾을 수 없습니다.' });
+    if (!expense) return res.status(404).json({ message: '지출 내역을 찾을 수 없어요.' });
     return res.json({ expense });
   } catch (error) { return handleError(error, res, next); }
 }
@@ -38,7 +40,7 @@ async function update(req, res, next) {
 async function remove(req, res, next) {
   try {
     const removed = await transactions.remove(getDatabase(req), getUserId(req), req.params.id);
-    if (!removed) return res.status(404).json({ message: '지출 내역을 찾을 수 없습니다.' });
+    if (!removed) return res.status(404).json({ message: '지출 내역을 찾을 수 없어요.' });
     return res.status(204).send();
   } catch (error) { return handleError(error, res, next); }
 }

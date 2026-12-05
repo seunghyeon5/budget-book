@@ -18,12 +18,10 @@ async function findByUserId(db, userId) {
 async function upsert(db, userId, values) {
   const connection = requireDatabase(db);
   await connection.query(
-    `INSERT INTO budget_settings (user_id, monthly_budget, daily_budget, currency)
-     VALUES (?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE monthly_budget = VALUES(monthly_budget),
-                             daily_budget = VALUES(daily_budget),
-                             currency = VALUES(currency)`,
-    [userId, values.monthlyBudget, values.dailyBudget, values.currency || 'KRW']
+    `INSERT INTO budget_settings (user_id, monthly_budget)
+     VALUES (?, ?)
+     ON DUPLICATE KEY UPDATE monthly_budget = VALUES(monthly_budget)`,
+    [userId, values.monthlyBudget]
   );
   return findByUserId(connection, userId);
 }

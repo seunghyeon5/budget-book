@@ -17,7 +17,7 @@ function requireAuth(req, res, next) {
   const [type, token] = (req.headers.authorization || '').split(' ');
 
   if (type !== 'Bearer' || !token) {
-    return res.status(401).json({ message: '인증 토큰이 필요합니다.' });
+    return res.status(401).json({ message: '로그인이 필요해요.' });
   }
 
   try {
@@ -26,7 +26,7 @@ function requireAuth(req, res, next) {
     // next를 호출해야 다음 미들웨어나 실제 API 함수가 실행됨
     next();
   } catch {
-    return res.status(401).json({ message: '유효하지 않거나 만료된 토큰입니다.' });
+    return res.status(401).json({ message: '로그인이 만료되었어요. 다시 로그인해주세요.' });
   }
 }
 

@@ -31,4 +31,17 @@ async function create(db, { email, passwordHash, name }) {
   return { id: result.insertId, email, name };
 }
 
-module.exports = { findByEmail, findById, create };
+// CODEF connectedId 조회 (프론트 응답에는 넣지 않으려고 findById와 분리함)
+async function getConnectedId(db, userId) {
+  const connection = requireDatabase(db);
+  const [rows] = await connection.query('SELECT codef_connected_id AS connectedId FROM users WHERE id = ?', [userId]);
+  return rows[0] ? rows[0].connectedId : null;
+}
+
+// CODEF에서 처음 받은 connectedId를 저장함
+async function setConnectedId(db, userId, connectedId) {
+  const connection = requireDatabase(db);
+  await connection.query('UPDATE users SET codef_connected_id = ? WHERE id = ?', [connectedId, userId]);
+}
+
+module.exports = { findByEmail, findById, create, getConnectedId, setConnectedId };
