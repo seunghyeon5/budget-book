@@ -10,7 +10,7 @@ export async function request(path, options = {}) {
   const data = response.status === 204 ? null : await response.json();
 
   if (!response.ok) {
-    const error = new Error(data?.message || 'API 요청에 실패했습니다');
+    const error = new Error(data?.message || '요청에 실패했어요');
     error.status = response.status;
     throw error;
   }
@@ -48,6 +48,8 @@ export const categoryApi = {
 // 금융계좌 API
 export const accountApi = {
   list: () => request('/api/financial-accounts'),
+  providers: () => request('/api/financial-accounts/providers'),
+  connectCodef: (body) => request('/api/financial-accounts/codef', { method: 'POST', body: JSON.stringify(body) }),
   createMock: (body) => request('/api/financial-accounts/mock', { method: 'POST', body: JSON.stringify(body) }),
   remove: (id) => request(`/api/financial-accounts/${id}`, { method: 'DELETE' }),
   sync: (id) => request(`/api/financial-accounts/${id}/sync`, { method: 'POST' }),

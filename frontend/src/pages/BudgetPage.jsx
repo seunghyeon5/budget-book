@@ -1,29 +1,59 @@
 import { useEffect, useState } from 'react';
 import { budgetApi } from '../api';
+import { formatMoney, getToday } from '../constants';
 import Loading from '../components/common/Loading';
 
-// 월 예산과 일 예산을 조회하고 수정하는 화면
-function BudgetPage({ setNotice }) {
-  const [form, setForm] = useState({ monthlyBudget: '', dailyBudget: '', currency: 'KRW' });
-  const [loading, setLoading] = useState(true);
+// 이번 달 남은 일수 (오늘 포함)
+function getDaysLeft() {
+  const today = getToday();
+  const [year, month, day] = today.split('-').map(Number);
+  return new Date(year, month, 0).getDate() - day + 1;
+}
 
-  // 기존 예산 설정을 불러와서 입력 폼에 채움
+// 월 예산을 조회하고 수정하는 화면
+// 하루 예산은 서버가 남은 예산과 남은 일수로 자동 계산함
+function BudgetPage({ notify }) {
+  const [monthlyBudget, setMonthlyBudget] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  // 기존 예산 설정을 불러와서 입력칸에 채움
   useEffect(() => {
     budgetApi.get().then((data) => {
-      if (data.budget) setForm({ monthlyBudget: data.budget.monthlyBudget, dailyBudget: data.budget.dailyBudget, currency: data.budget.currency || 'KRW' });
-    }).catch((error) => setNotice(error.message)).finally(() => setLoading(false));
-  }, [setNotice]);
+      if (data.budget) setMonthlyBudget(String(Math.round(Number(data.budget.monthlyBudget))));
+    }).catch((error) => notify(error.message, 'error')).finally(() => setLoading(false));
+  }, [notify]);
 
-  // 사용자가 입력한 예산을 API에 저장함
+  // 입력한 월 예산을 저장함
   const submit = async (event) => {
     event.preventDefault();
-    try { await budgetApi.update(form); setNotice('예산 설정을 저장했습니다'); }
-    catch (error) { setNotice(error.message); }
+    setSaving(true);
+    try { await budgetApi.update({ monthlyBudget: Number(monthlyBudget) }); notify('예산을 저장했어요'); }
+    catch (error) { notify(error.message, 'error'); }
+    finally { setSaving(false); }
   };
 
   if (loading) return <Loading />;
+  const daysLeft = getDaysLeft();
 
-  return <section className="narrow-section"><div className="page-intro"><p className="section-kicker">BUDGET SETTINGS</p><h2>이번 달 예산 정하기</h2><p>대시보드에서 남은 예산을 계산할 때 사용합니다</p></div><form className="panel form-panel" onSubmit={submit}><label>월 예산<input type="number" min="0" value={form.monthlyBudget} onChange={(event) => setForm({ ...form, monthlyBudget: event.target.value })} placeholder="2000000" required /></label><label>일 예산<input type="number" min="0" value={form.dailyBudget} onChange={(event) => setForm({ ...form, dailyBudget: event.target.value })} placeholder="65000" required /></label><label>통화<input value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value.toUpperCase() })} maxLength="3" /></label><button className="primary-button">예산 저장</button></form></section>;
+  return (
+    <section className="narrow-section">
+      <div className="page-intro">
+        <p className="section-kicker">BUDGET</p>
+        <h2>이번 달 예산</h2>
+        <p>한 달 동안 쓸 금액만 정하면, 하루 예산은 남은 금액과 날짜에 맞춰 매일 다시 계산돼요</p>
+      </div>
+      <form className="panel form-panel" onSubmit={submit}>
+        <label>월 예산 (원)
+          <input type="number" min="0" step="1000" inputMode="numeric" value={monthlyBudget} onChange={(event) => setMonthlyBudget(event.target.value)} placeholder="1500000" required />
+        </label>
+        {Number(monthlyBudget) > 0 && (
+          <p className="hint">이번 달에 아직 쓰지 않았다면 하루 약 <strong>{formatMoney(Number(monthlyBudget) / daysLeft)}</strong>씩 쓸 수 있어요 ({daysLeft}일 남음)</p>
+        )}
+        <button className="primary-button" disabled={saving}>{saving ? '저장 중' : '예산 저장'}</button>
+      </form>
+    </section>
+  );
 }
 
 export default BudgetPage;
