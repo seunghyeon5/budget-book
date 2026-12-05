@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(255) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
   name VARCHAR(100) NOT NULL,
+  -- CODEF에 카드사 계정을 등록하면 받는 ID (카드사 여러 곳을 하나로 묶음)
+  codef_connected_id VARCHAR(100) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -69,10 +71,14 @@ CREATE TABLE IF NOT EXISTS financial_accounts (
   account_name VARCHAR(150) NOT NULL,
   account_type VARCHAR(50) NOT NULL,
   connection_type VARCHAR(30) NOT NULL DEFAULT 'mock',
+  -- CODEF 카드사 기관코드 (예: 0301). Mock 계좌는 NULL
+  organization_code CHAR(4) NULL,
   last_synced_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_financial_accounts_user_id (user_id),
+  -- 같은 카드사를 두 번 연결하지 못하게 함 (NULL인 Mock 계좌는 여러 개 가능)
+  UNIQUE KEY uq_financial_accounts_org (user_id, provider, organization_code),
   CONSTRAINT fk_financial_accounts_user
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -87,15 +93,26 @@ CREATE TABLE IF NOT EXISTS transactions (
   description VARCHAR(255) NULL,
   transaction_date DATETIME NOT NULL,
   source VARCHAR(30) NOT NULL DEFAULT 'manual',
+  -- 아래 컬럼은 금융계좌 동기화로 들어온 거래에만 값이 있음
+  account_id BIGINT UNSIGNED NULL,
+  external_id VARCHAR(100) NULL,
+  merchant_name VARCHAR(150) NULL,
+  installment_months TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  is_canceled BOOLEAN NOT NULL DEFAULT FALSE,
+  raw_data JSON NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_transactions_user_date (user_id, transaction_date),
   KEY idx_transactions_category_id (category_id),
+  -- 같은 승인 건을 여러 번 동기화해도 한 번만 저장되게 함 (수동 입력은 NULL이라 해당 없음)
+  UNIQUE KEY uq_transactions_external (account_id, external_id),
   CONSTRAINT fk_transactions_user
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_transactions_category
-    FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL
+    FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL,
+  CONSTRAINT fk_transactions_account
+    FOREIGN KEY (account_id) REFERENCES financial_accounts (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 금융계좌 동기화가 실행될 때마다 결과를 기록함
@@ -127,3 +144,17 @@ CREATE TABLE IF NOT EXISTS notifications (
   CONSTRAINT fk_notifications_user
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 모든 사용자가 같이 쓰는 기본 카테고리 (이미 있으면 다시 넣지 않음)
+-- 카드 승인내역 자동 분류(category_matcher.js)가 이 이름을 사용함
+INSERT INTO categories (user_id, name, color)
+SELECT NULL, seed.name, seed.color
+  FROM (SELECT '식비' AS name, '#e0875a' AS color UNION ALL
+        SELECT '카페', '#a7795a' UNION ALL
+        SELECT '교통', '#5a8fc9' UNION ALL
+        SELECT '생활', '#4f9d69' UNION ALL
+        SELECT '쇼핑', '#c45f8f' UNION ALL
+        SELECT '문화/여가', '#8a6cc9' UNION ALL
+        SELECT '의료', '#d0605a' UNION ALL
+        SELECT '기타', '#8c968f') AS seed
+ WHERE NOT EXISTS (SELECT 1 FROM categories c WHERE c.user_id IS NULL AND c.name = seed.name);
