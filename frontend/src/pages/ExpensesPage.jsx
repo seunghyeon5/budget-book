@@ -5,7 +5,7 @@ import ExpenseList from '../components/common/ExpenseList';
 import Loading from '../components/common/Loading';
 
 // 지출 등록과 지출 목록 관리를 담당하는 화면
-function ExpensesPage({ notify }) {
+function ExpensesPage({ notify, onAlerts }) {
   const emptyForm = { categoryId: '', amount: '', type: 'expense', description: '', date: getToday() };
   const [expenses, setExpenses] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -21,9 +21,10 @@ function ExpensesPage({ notify }) {
   const submit = async (event) => {
     event.preventDefault();
     try {
-      if (editingId) await expenseApi.update(editingId, form);
-      else await expenseApi.create(form);
+      const result = editingId ? await expenseApi.update(editingId, form) : await expenseApi.create(form);
       setForm(emptyForm); setEditingId(null); await load(); notify(editingId ? '지출을 수정했어요' : '지출을 등록했어요');
+      // 서버가 새 예산 알림을 만들었으면 경고로 보여줌 (성공 메시지를 덮어씀)
+      onAlerts(result.alerts);
     } catch (error) { notify(error.message, 'error'); }
   };
 

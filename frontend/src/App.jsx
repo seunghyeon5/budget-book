@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { authApi, request } from './api';
+import { X } from 'lucide-react';
+import { authApi, notificationApi, request } from './api';
 import AuthScreen from './components/auth/AuthScreen';
+import NotificationBell from './components/layout/NotificationBell';
 import Sidebar from './components/layout/Sidebar';
 import AccountsPage from './pages/AccountsPage';
 import BudgetPage from './pages/BudgetPage';
@@ -16,15 +18,44 @@ function App() {
   const [view, setView] = useState('dashboard');
   const [apiStatus, setApiStatus] = useState('확인 중');
   const [notice, setNotice] = useState(null);
+  const [alertsState, setAlertsState] = useState({ notifications: [], unreadCount: 0 });
   const timerRef = useRef(null);
 
-  // 알림을 보여주고 3초 뒤에 자동으로 지움 (오류는 직접 닫을 때까지 유지)
-  // tone: 'success' 또는 'error'
+  // 화면 위쪽 메시지를 보여줌
+  // tone: 'success'(3초 뒤 사라짐), 'warning'(6초 뒤 사라짐), 'error'(직접 닫을 때까지 유지)
   const notify = useCallback((message, tone = 'success') => {
     clearTimeout(timerRef.current);
     setNotice(message ? { message, tone } : null);
-    if (message && tone === 'success') timerRef.current = setTimeout(() => setNotice(null), 3000);
+    const duration = { success: 3000, warning: 6000 }[tone];
+    if (message && duration) timerRef.current = setTimeout(() => setNotice(null), duration);
   }, []);
+
+  // 예산 알림 목록을 다시 불러옴
+  const refreshNotifications = useCallback(() => {
+    notificationApi.list().then(setAlertsState).catch(() => {});
+  }, []);
+
+  // 지출 등록이나 카드 동기화 응답에 새 예산 알림(alerts)이 있으면 경고 메시지로 보여줌
+  const handleAlerts = useCallback((alerts = []) => {
+    if (!alerts.length) return;
+    const latest = alerts[alerts.length - 1];
+    notify(`${latest.title} · ${latest.message}`, 'warning');
+    refreshNotifications();
+  }, [notify, refreshNotifications]);
+
+  // 로그인하면 알림 목록을 불러오고, 1분마다 새 알림이 있는지 확인함
+  useEffect(() => {
+    if (!user) return undefined;
+    refreshNotifications();
+    const timer = setInterval(refreshNotifications, 60000);
+    return () => clearInterval(timer);
+  }, [user, refreshNotifications]);
+
+  // 알림 목록을 열면 모두 읽음 처리함
+  const readAllNotifications = () => {
+    setAlertsState((prev) => ({ ...prev, unreadCount: 0 }));
+    notificationApi.readAll().then(refreshNotifications).catch(() => {});
+  };
 
   // 처음 열릴 때 API 상태와 저장된 JWT를 확인함
   useEffect(() => {
@@ -54,9 +85,9 @@ function App() {
   // 현재 메뉴 ID에 맞는 실제 페이지 컴포넌트를 선택함
   const renderPage = () => {
     if (view === 'dashboard') return <DashboardPage notify={notify} goTo={changeView} />;
-    if (view === 'expenses') return <ExpensesPage notify={notify} />;
+    if (view === 'expenses') return <ExpensesPage notify={notify} onAlerts={handleAlerts} />;
     if (view === 'budget') return <BudgetPage notify={notify} />;
-    if (view === 'accounts') return <AccountsPage notify={notify} />;
+    if (view === 'accounts') return <AccountsPage notify={notify} onAlerts={handleAlerts} />;
     if (view === 'statistics') return <StatisticsPage notify={notify} />;
     return null;
   };
@@ -67,12 +98,13 @@ function App() {
       <main className="content-area">
         <header className="topbar">
           <span className="topbar-status"><span className={apiStatus === '연결됨' ? 'api-dot' : 'api-dot off'} />{apiStatus}</span>
+          <NotificationBell notifications={alertsState.notifications} unreadCount={alertsState.unreadCount} onOpen={readAllNotifications} />
           <strong>{user.name}님</strong>
         </header>
         {notice && (
           <div className={`notice ${notice.tone}`} role={notice.tone === 'error' ? 'alert' : 'status'}>
             {notice.message}
-            <button className="notice-close" onClick={() => notify(null)} aria-label="알림 닫기">×</button>
+            <button className="notice-close" onClick={() => notify(null)} aria-label="알림 닫기"><X size={16} /></button>
           </div>
         )}
         {renderPage()}

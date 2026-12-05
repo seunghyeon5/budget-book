@@ -23,7 +23,7 @@ async function findAll(db, userId, filters = {}) {
   const offset = (toPositiveInteger(filters.page, 1) - 1) * limit;
   const [rows] = await connection.query(
     `SELECT t.id, t.user_id AS userId, t.category_id AS categoryId,
-            c.name AS categoryName, t.amount, t.type, t.description,
+            c.name AS categoryName, c.color AS categoryColor, t.amount, t.type, t.description,
             t.transaction_date AS date, t.source, t.merchant_name AS merchantName,
             t.installment_months AS installmentMonths, t.is_canceled AS isCanceled,
             t.account_id AS accountId, t.created_at AS createdAt

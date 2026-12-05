@@ -56,6 +56,12 @@ export const accountApi = {
   histories: (id) => request(`/api/financial-accounts/${id}/sync-history`)
 };
 
+// 예산 알림 API
+export const notificationApi = {
+  list: () => request('/api/notifications'),
+  readAll: () => request('/api/notifications/read-all', { method: 'PATCH' })
+};
+
 // 통계 API
 export const statisticsApi = {
   monthly: (month) => request(`/api/statistics/monthly?month=${month}`),

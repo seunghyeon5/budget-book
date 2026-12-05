@@ -1,4 +1,5 @@
 import { formatDateTime, formatMoney } from '../../constants';
+import { getCategoryIcon } from '../../icons';
 import EmptyState from './EmptyState';
 
 // 지출 목록을 공통으로 보여주는 컴포넌트
@@ -11,9 +12,12 @@ function ExpenseList({ expenses, onEdit, onRemove, empty, emptyDescription = '�
       {expenses.map((expense) => {
         const title = expense.description || expense.merchantName || expense.categoryName || '지출';
         const canceled = Boolean(Number(expense.isCanceled));
+        const CategoryIcon = getCategoryIcon(expense.categoryName);
+        // 카테고리 색이 있으면 아이콘 색과 옅은 배경색으로 사용함 (#rrggbb + '1f' = 약 12% 투명도)
+        const color = expense.categoryColor || '#4e8360';
         return (
           <div className={canceled ? 'expense-row canceled' : 'expense-row'} key={expense.id}>
-            <div className="expense-category">{expense.categoryName?.slice(0, 1) || '₩'}</div>
+            <div className="expense-category" style={{ color, background: `${color}1f` }} title={expense.categoryName || '미분류'}><CategoryIcon size={18} /></div>
             <div className="expense-info">
               <strong>
                 {title}

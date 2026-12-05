@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Wallet } from 'lucide-react';
 import { authApi } from '../../api';
 
 // 로그인과 회원가입을 같은 카드에서 전환하는 인증 화면
@@ -35,7 +36,7 @@ function AuthScreen({ apiStatus, onLogin, notice, notify }) {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <div className="brand-mark">₩</div>
+        <div className="brand-mark"><Wallet size={24} /></div>
         <p className="eyebrow">BUDGET BOOK</p>
         <h1>{mode === 'login' ? '다시 만나요' : '가계부 시작하기'}</h1>
         <p className="description">{mode === 'login' ? '오늘 쓸 수 있는 돈을 확인해보세요' : '이메일로 간단하게 시작할 수 있어요'}</p>

@@ -3,6 +3,7 @@ const syncHistories = require('../models/sync_histories');
 const users = require('../models/users');
 const { getProvider } = require('../services/providers');
 const { syncAccount } = require('../services/sync_service');
+const { checkSafely } = require('../services/alert_service');
 const codef = require('../services/codef/codef_client');
 const { CARD_COMPANIES, findCardCompany } = require('../services/codef/card_companies');
 const { getDatabase, getUserId, handleError } = require('./_helpers');
@@ -101,7 +102,9 @@ async function sync(req, res, next) {
     const result = await syncAccount(db, userId, account);
     await syncHistories.finish(db, historyId, { status: 'success', importedCount: result.importedCount });
     await accounts.markSynced(db, userId, account.id);
-    return res.json({ historyId, ...result });
+    // 가져온 카드 내역 때문에 오늘 예산 기준을 넘었는지 확인함
+    const alerts = result.importedCount ? await checkSafely(db, userId) : [];
+    return res.json({ historyId, ...result, alerts });
   } catch (error) {
     // 실패도 기록해두면 화면에서 원인을 볼 수 있음
     if (historyId) await syncHistories.finish(db, historyId, { status: 'failed', errorMessage: error.message }).catch(() => {});

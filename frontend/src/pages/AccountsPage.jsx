@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { CreditCard, X } from 'lucide-react';
 import { accountApi } from '../api';
 import { formatDateTime } from '../constants';
 import EmptyState from '../components/common/EmptyState';
@@ -9,7 +10,7 @@ const SYNC_STATUS = { success: '성공', failed: '실패', running: '진행 중'
 const emptyForm = { organization: '', loginId: '', password: '' };
 
 // 카드사 연결, 동기화, 동기화 기록을 담당하는 화면
-function AccountsPage({ notify }) {
+function AccountsPage({ notify, onAlerts }) {
   const [accounts, setAccounts] = useState([]);
   const [providers, setProviders] = useState({ codef: { enabled: false }, cardCompanies: [] });
   const [form, setForm] = useState(emptyForm);
@@ -55,6 +56,7 @@ function AccountsPage({ notify }) {
     try {
       const result = await accountApi.sync(id);
       notify(result.importedCount ? `새 거래 ${result.importedCount}건을 가져왔어요` : '새로 가져온 거래가 없어요');
+      onAlerts(result.alerts);
     } catch (error) { notify(error.message, 'error'); }
     finally {
       setSyncingId(null);
@@ -120,7 +122,7 @@ function AccountsPage({ notify }) {
           {accounts.length ? accounts.map((account) => (
             <article className="account-card" key={account.id}>
               <div className="account-main">
-                <div className="account-icon">▤</div>
+                <div className="account-icon"><CreditCard size={20} /></div>
                 <div>
                   <strong>{account.accountName}</strong>
                   <p>
@@ -133,7 +135,7 @@ function AccountsPage({ notify }) {
                 <div className="account-actions">
                   <button className="small-button" onClick={() => sync(account.id)} disabled={syncingId === account.id}>{syncingId === account.id ? '가져오는 중' : '동기화'}</button>
                   <button className="text-button" onClick={() => toggleHistory(account.id)}>{openHistoryId === account.id ? '기록 닫기' : '기록'}</button>
-                  <button className="icon-button" onClick={() => remove(account)} aria-label={`${account.accountName} 연결 해제`}>×</button>
+                  <button className="icon-button" onClick={() => remove(account)} aria-label={`${account.accountName} 연결 해제`}><X size={18} /></button>
                 </div>
               </div>
               {openHistoryId === account.id && (

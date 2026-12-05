@@ -28,11 +28,10 @@ frontend/src/
   api.js        백엔드 API 호출
 ```
 
-알림 목록(`/notifications`)은 기획 보류 기능이라 구현하지 않았습니다.
-
 ## 주요 기능
 
-- **하루 예산 자동 계산:** 월 예산만 정하면 `(월 예산 - 어제까지 쓴 돈) ÷ 남은 일수`로 오늘 쓸 수 있는 돈을 계산합니다.
+- **일 예산:** 직접 정하거나, 자동 계산(`(월 예산 - 어제까지 쓴 돈) ÷ 남은 일수`)을 고를 수 있습니다. 대시보드는 오늘 남은 돈을 가장 크게 보여주고, 경고 기준을 넘으면 주황, 예산을 넘으면 빨강으로 바뀝니다.
+- **예산 알림:** 오늘 지출이 일 예산의 경고 기준(기본 60%)에 닿거나 일 예산을 넘으면 알림을 하루에 한 번씩 남깁니다. 웹은 상단 알림 목록으로 보여주고, 앱은 같은 기록으로 푸시를 보낼 예정입니다.
 - **카드 승인내역 동기화:** CODEF로 카드사를 연결하고 승인내역을 지출로 가져옵니다. 같은 거래를 여러 번 가져와도 한 번만 저장되고, 업종과 가맹점 이름으로 카테고리를 자동 분류합니다. 설계는 [docs/codef-integration.md](docs/codef-integration.md)에 있습니다.
 - **테스트 카드:** CODEF 키가 없어도 가짜 승인내역으로 동기화 흐름을 확인할 수 있습니다.
 
@@ -48,7 +47,7 @@ frontend/src/
 | 내 정보 | /api/users/me | GET |
 | 대시보드 | /api/today | GET |
 | 예산 설정 조회 | /api/budget-settings | GET |
-| 예산 설정 변경 (월 예산) | /api/budget-settings | PUT |
+| 예산 설정 변경 (월·일 예산, 경고 기준) | /api/budget-settings | PUT |
 | 일별 예산 | /api/budgets/daily | GET |
 | 지출 목록 | /api/expenses | GET |
 | 지출 상세 | /api/expenses/:id | GET |
@@ -65,6 +64,8 @@ frontend/src/
 | 동기화 기록 | /api/financial-accounts/:id/sync-history | GET |
 | 월간 통계 | /api/statistics/monthly | GET |
 | 카테고리 통계 | /api/statistics/categories | GET |
+| 알림 목록 | /api/notifications | GET |
+| 알림 모두 읽음 | /api/notifications/read-all | PATCH |
 | 서버·DB 상태 | /health | GET |
 
 ## 테이블
@@ -73,12 +74,12 @@ frontend/src/
 | --- | --- |
 | users | 회원 정보, CODEF connectedId |
 | categories | 식비, 카페, 교통 등 (기본 8개는 schema.sql에서 생성) |
-| budget_settings | 사용자 월 예산 |
+| budget_settings | 월 예산, 일 예산과 방식(자동/직접), 경고 기준(%) |
 | daily_budgets | 일자별 적용 예산과 이월 금액 (아직 사용하지 않음) |
 | financial_accounts | 연결된 카드사 |
 | transactions | 수동 입력과 카드 동기화 거래 |
 | sync_histories | 동기화 실행 결과 |
-| notifications | 예산 초과 알림 (기획 보류) |
+| notifications | 예산 경고·초과 알림 (같은 날 같은 종류는 한 번만) |
 
 ## 개발 체크리스트
 
@@ -87,7 +88,7 @@ frontend/src/
 3. 예산 설정 및 대시보드 ✅
 4. 수동 지출 관리 ✅
 5. Mock 금융계좌 연결 ✅
-6. 통계 및 알림 (통계 ✅, 알림 보류)
+6. 통계 및 알림 ✅ (웹 알림 목록, 앱 푸시는 예정)
 7. 실제 금융 API 연동 (CODEF 샌드박스 ✅, 데모 키 발급 후 실데이터 확인 예정)
 
 ## 실행
@@ -107,8 +108,9 @@ DB는 처음 한 번 준비해야 합니다.
 # 새로 설치할 때
 mysql -u root -p < backend/sql/schema.sql
 
-# 예전 schema.sql로 이미 DB를 만들었다면 (한 번만 실행)
+# 예전 schema.sql로 이미 DB를 만들었다면 (아직 실행하지 않은 것만, 번호 순서대로 한 번씩)
 mysql -u root -p < backend/sql/migrations/001_codef_integration.sql
+mysql -u root -p < backend/sql/migrations/002_daily_budget_alerts.sql
 ```
 
 CODEF는 기본값이 샌드박스라서 키 없이 연결 흐름을 확인할 수 있습니다. 실제 데이터를 쓰려면 codef.io에서 데모를 신청한 뒤 `config/.env`의 `CODEF_*` 값을 채우면 됩니다.

@@ -10,6 +10,7 @@ const expensesRoutes = require("./routes/expenses_routes");
 const categoriesRoutes = require("./routes/categories_routes");
 const financialAccountsRoutes = require("./routes/financial_accounts_routes");
 const statisticsRoutes = require("./routes/statistics_routes");
+const notificationsRoutes = require("./routes/notifications_routes");
 const { mysqlPool } = require("../config/env");
 
 // Express 앱과 서버 포트를 준비함
@@ -49,6 +50,7 @@ app.use("/api", expensesRoutes);
 app.use("/api", categoriesRoutes);
 app.use("/api", financialAccountsRoutes);
 app.use("/api", statisticsRoutes);
+app.use("/api", notificationsRoutes);
 
 // 앞에서 처리하지 못한 에러를 마지막에 받아서 공통 응답으로 만듦
 app.use((error, req, res, next) => {

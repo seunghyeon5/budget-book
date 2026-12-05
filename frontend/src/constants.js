@@ -1,10 +1,13 @@
+import { ChartColumn, CreditCard, LayoutDashboard, PiggyBank, Receipt } from 'lucide-react';
+
 // 프론트 여러 화면에서 함께 사용하는 메뉴와 포맷 함수
+// icon에는 lucide-react 아이콘 컴포넌트를 넣고 Sidebar에서 <item.icon />으로 그림
 export const NAV_ITEMS = [
-  { id: 'dashboard', label: '대시보드', icon: '⌂' },
-  { id: 'expenses', label: '지출 관리', icon: '↗' },
-  { id: 'budget', label: '예산 설정', icon: '▣' },
-  { id: 'accounts', label: '카드 연결', icon: '▤' },
-  { id: 'statistics', label: '통계', icon: '◔' }
+  { id: 'dashboard', label: '대시보드', icon: LayoutDashboard },
+  { id: 'expenses', label: '지출 관리', icon: Receipt },
+  { id: 'budget', label: '예산 설정', icon: PiggyBank },
+  { id: 'accounts', label: '카드 연결', icon: CreditCard },
+  { id: 'statistics', label: '통계', icon: ChartColumn }
 ];
 
 // 한국 시간 기준 'YYYY-MM-DD'

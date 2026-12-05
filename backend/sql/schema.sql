@@ -33,12 +33,16 @@ CREATE TABLE IF NOT EXISTS categories (
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 사용자마다 하나씩 가지고 있는 월간 예산 기본값
+-- 사용자마다 하나씩 가지고 있는 예산 설정
 CREATE TABLE IF NOT EXISTS budget_settings (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
   monthly_budget DECIMAL(15, 2) NOT NULL DEFAULT 0,
   daily_budget DECIMAL(15, 2) NOT NULL DEFAULT 0,
+  -- auto: (월 예산 - 쓴 돈) ÷ 남은 일수로 계산, fixed: daily_budget 값을 그대로 사용
+  daily_budget_mode VARCHAR(10) NOT NULL DEFAULT 'auto',
+  -- 오늘 지출이 일 예산의 몇 %가 되면 경고 알림을 보낼지
+  warning_percent TINYINT UNSIGNED NOT NULL DEFAULT 60,
   currency CHAR(3) NOT NULL DEFAULT 'KRW',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -130,17 +134,20 @@ CREATE TABLE IF NOT EXISTS sync_histories (
     FOREIGN KEY (account_id) REFERENCES financial_accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 알림 기능은 보류지만 나중에 사용할 수 있도록 테이블 구조만 준비함
+-- 예산 경고·초과 알림 기록 (웹은 목록으로 보여주고, 앱은 나중에 이 기록으로 푸시를 보냄)
 CREATE TABLE IF NOT EXISTS notifications (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
   type VARCHAR(50) NOT NULL,
   title VARCHAR(150) NOT NULL,
   message VARCHAR(500) NOT NULL,
+  -- 어느 날짜에 대한 알림인지 (같은 날 같은 종류 알림은 한 번만 보내려고 사용)
+  ref_date DATE NULL,
   is_read BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_notifications_user_created (user_id, created_at),
+  UNIQUE KEY uq_notifications_once (user_id, type, ref_date),
   CONSTRAINT fk_notifications_user
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

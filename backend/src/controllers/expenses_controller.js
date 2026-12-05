@@ -1,4 +1,5 @@
 const transactions = require('../models/transactions');
+const { checkSafely } = require('../services/alert_service');
 const { getDatabase, getUserId, handleError } = require('./_helpers');
 
 // 지출 목록을 조회함
@@ -21,7 +22,10 @@ async function create(req, res, next) {
   try {
     const { amount, date } = req.body;
     if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 || !date) return res.status(400).json({ message: '금액과 날짜를 입력해주세요.' });
-    return res.status(201).json({ expense: await transactions.create(getDatabase(req), getUserId(req), req.body) });
+    const expense = await transactions.create(getDatabase(req), getUserId(req), req.body);
+    // 지출이 늘었으니 오늘 예산 경고·초과 알림이 필요한지 확인함
+    const alerts = await checkSafely(getDatabase(req), getUserId(req));
+    return res.status(201).json({ expense, alerts });
   } catch (error) { return handleError(error, res, next); }
 }
 
@@ -32,7 +36,8 @@ async function update(req, res, next) {
     if (amount !== undefined && (!Number.isFinite(Number(amount)) || Number(amount) <= 0)) return res.status(400).json({ message: '금액은 0보다 커야 해요.' });
     const expense = await transactions.update(getDatabase(req), getUserId(req), req.params.id, req.body);
     if (!expense) return res.status(404).json({ message: '지출 내역을 찾을 수 없어요.' });
-    return res.json({ expense });
+    const alerts = await checkSafely(getDatabase(req), getUserId(req));
+    return res.json({ expense, alerts });
   } catch (error) { return handleError(error, res, next); }
 }
 
